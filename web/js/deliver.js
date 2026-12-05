@@ -1,5 +1,5 @@
 import {
-  config, currentStation, explain, formatTime, normaliseTracking, pad, showBanner, validTracking,
+  config, currentStation, explain, formatTime, normaliseTracking, pad, pageUrl, showBanner, validTracking,
 } from './common.js';
 import {
   cancelDelivery, confirmDelivered, getShipment, loadBoard, logFailure, openForDelivery, releaseExpired,
@@ -268,6 +268,7 @@ async function init() {
     showBanner(banner, 'Scan the QR code on the locker station to start.', 'bad');
     return;
   }
+  document.querySelector('#home').href = pageUrl('index.html', { station: station.id });
   show('track');
   try {
     const uid = await sessionUid();

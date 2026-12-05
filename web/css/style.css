@@ -254,7 +254,7 @@ button.ghost:hover { background: transparent; color: #fff; }
 button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 .full { width: 100%; }
 .big { min-height: 60px; font-size: 1.15rem; }
-.card > button + button, .card > .btn + button { margin-top: 0.6rem; }
+.card > button + button, .card > .btn + button, .card > button + .btn { margin-top: 0.6rem; }
 
 /* Messages */
 .banner {
