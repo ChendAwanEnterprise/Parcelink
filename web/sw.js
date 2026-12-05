@@ -1,10 +1,15 @@
-const CACHE = 'parcelink-v13';
+// BUILD is replaced with the commit ID on each deploy (.github/workflows/pages.yml),
+// so every deploy changes this file. The browser then installs the new worker,
+// and js/update.js reloads open pages onto the new version.
+const BUILD = '__BUILD__';
+const CACHE = `parcelink-${BUILD}`;
 const PRECACHE = [
   './index.html',
   './deliver.html',
   './collect.html',
   './css/style.css',
   './config.js',
+  './js/update.js',
   './js/common.js',
   './js/station.js',
   './icons/icon-192.png',
@@ -15,7 +20,8 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  const fresh = PRECACHE.map((path) => new Request(path, { cache: 'no-cache' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -26,8 +32,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Always ask the server first, skipping the browser's HTTP cache, so a locker
+// step never runs on old code. The saved copy is only used when offline.
 function fromNetwork(request) {
-  return fetch(request).then((response) => {
+  return fetch(request, { cache: 'no-cache' }).then((response) => {
     if (response.ok) {
       const copy = response.clone();
       caches.open(CACHE).then((cache) => cache.put(request, copy));
@@ -36,8 +44,6 @@ function fromNetwork(request) {
   });
 }
 
-// Network first for everything, so a locker step never runs on stale code.
-// The cache is only a fallback when the phone is offline.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;

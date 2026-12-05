@@ -1,5 +1,5 @@
 import {
-  config, currentStation, explain, formatTime, normaliseTracking, pad, registerWorker, showBanner, validTracking,
+  config, currentStation, explain, formatTime, normaliseTracking, pad, showBanner, validTracking,
 } from './common.js';
 import {
   cancelDelivery, confirmDelivered, getShipment, loadBoard, logFailure, openForDelivery, releaseExpired,
@@ -23,7 +23,6 @@ const state = { key: '', lockerNo: 0 };
 let pollTimer = null;
 let swept = false;
 
-registerWorker().catch(() => {});
 stationHeader(station);
 
 function show(view) {

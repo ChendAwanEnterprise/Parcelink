@@ -1,5 +1,5 @@
 import {
-  currentStation, explain, formatTime, normaliseTracking, pad, pageUrl, registerWorker, showBanner, validTracking,
+  currentStation, explain, formatTime, normaliseTracking, pad, pageUrl, showBanner, validTracking,
 } from './common.js';
 import { confirmCollected, getShipment, logFailure, openForCollection, sessionUid } from './lockers.js';
 import { stationHeader } from './station.js';
@@ -19,7 +19,6 @@ const collectedBtn = document.querySelector('#collected');
 const station = currentStation();
 let shipment = null;
 
-registerWorker().catch(() => {});
 stationHeader(station);
 
 function show(view) {

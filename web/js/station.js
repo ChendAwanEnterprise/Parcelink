@@ -1,4 +1,4 @@
-import { currentStation, pageUrl, registerWorker, showBanner } from './common.js';
+import { currentStation, pageUrl, showBanner } from './common.js';
 
 // Shared by every page: put the station in the header and keep links on it.
 export function stationHeader(station) {
@@ -13,7 +13,6 @@ export function stationHeader(station) {
 
 // Home page only.
 if (document.querySelector('#roles')) {
-  registerWorker().catch(() => {});
   const station = currentStation();
   stationHeader(station);
   if (!station) {

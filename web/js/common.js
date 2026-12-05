@@ -72,12 +72,6 @@ export function showBanner(node, message, kind) {
   if (kind) node.classList.add(kind);
 }
 
-export async function registerWorker() {
-  if (!('serviceWorker' in navigator)) return null;
-  const root = siteRoot();
-  return navigator.serviceWorker.register(new URL('sw.js', root), { scope: root.pathname });
-}
-
 export function formatTime(stamp) {
   if (!stamp || typeof stamp.toDate !== 'function') return '';
   return stamp.toDate().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
