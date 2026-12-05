@@ -12,9 +12,12 @@ export function pageUrl(file, params) {
   return url.href;
 }
 
-// The station named by the QR code, or null if the link is not a station.
+// The station named by the QR code. With no station in the link and only one
+// station configured, use that one. Null if the link names an unknown station.
 export function currentStation() {
-  const id = (new URLSearchParams(location.search).get('station') || '').trim().toUpperCase();
+  const ids = Object.keys(config.stations);
+  const given = (new URLSearchParams(location.search).get('station') || '').trim().toUpperCase();
+  const id = given || (ids.length === 1 ? ids[0] : '');
   const station = config.stations[id];
   return station ? { id, ...station } : null;
 }
