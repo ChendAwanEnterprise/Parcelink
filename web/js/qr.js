@@ -22,9 +22,14 @@ if (!station) {
   document.querySelector('#qr').innerHTML = code.createSvgTag({ cellSize: 10, margin: 0, scalable: true, alt: `QR code for ${url}` });
 }
 
+// ?bare shows only the sheet at full size, for saving it as an image.
+const bare = new URLSearchParams(location.search).has('bare');
+document.body.classList.toggle('bare', bare);
+
 // Show the whole A4 sheet on any screen. Printing uses the real size.
 function fit() {
   sheet.style.transform = '';
+  if (bare) return;
   stage.style.height = '';
   const room = stage.clientWidth;
   const scale = Math.min(1, room / sheet.offsetWidth);

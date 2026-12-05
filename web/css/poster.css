@@ -233,3 +233,9 @@ li b { color: var(--navy); }
   .stage { width: auto; height: auto !important; margin: 0; }
   .sheet { transform: none !important; box-shadow: none; }
 }
+
+/* qr.html?bare: the sheet alone, for exporting as an image */
+body.bare { background: #fff; }
+body.bare .toolbar { display: none; }
+body.bare .stage { width: auto; height: auto !important; margin: 0; }
+body.bare .sheet { box-shadow: none; }
