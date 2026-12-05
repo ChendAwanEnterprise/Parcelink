@@ -1,18 +1,39 @@
-import { currentStation, pageUrl, showBanner } from './common.js';
+import { currentStation, pageUrl } from './common.js';
 
 const station = currentStation();
-const banner = document.querySelector('#banner');
+const sheet = document.querySelector('#sheet');
+const stage = document.querySelector('#stage');
 
 if (!station) {
-  showBanner(banner, 'Add ?station=PL01 to this page address.', 'bad');
+  const banner = document.querySelector('#banner');
+  banner.textContent = 'This station is not known. Use qr.html?station=PL01.';
+  banner.hidden = false;
+  stage.hidden = true;
 } else {
   const url = pageUrl('index.html', { station: station.id });
-  document.querySelector('#poster-station').textContent = `${station.name} · Station ${station.id}`;
-  document.querySelector('#poster-url').textContent = url;
-  const code = qrcode(0, 'M');
+  document.title = `Station ${station.id} poster · Parcelink`;
+  document.querySelector('#station-id').textContent = station.id;
+  document.querySelector('#station-line').textContent = `${station.name} · ${station.lockers} lockers`;
+  document.querySelector('#url').textContent = url.replace(/^https?:\/\//, '');
+  // High error correction leaves room for the logo in the middle.
+  const code = qrcode(0, 'H');
   code.addData(url);
   code.make();
-  document.querySelector('#poster-qr').src = code.createDataURL(8, 2);
+  document.querySelector('#qr').innerHTML = code.createSvgTag({ cellSize: 10, margin: 0, scalable: true, alt: `QR code for ${url}` });
 }
+
+// Show the whole A4 sheet on any screen. Printing uses the real size.
+function fit() {
+  sheet.style.transform = '';
+  stage.style.height = '';
+  const room = stage.clientWidth;
+  const scale = Math.min(1, room / sheet.offsetWidth);
+  sheet.style.transform = `scale(${scale})`;
+  stage.style.height = `${sheet.offsetHeight * scale}px`;
+}
+
+addEventListener('resize', fit);
+document.fonts?.ready.then(fit);
+fit();
 
 document.querySelector('#print').addEventListener('click', () => window.print());

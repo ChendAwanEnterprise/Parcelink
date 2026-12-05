@@ -367,28 +367,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 }
 .pill-stored { background: #e5f6ec; color: #156b36; }
 
-/* Station poster */
-.poster-page { background: #fff; }
-.poster {
-  width: min(560px, calc(100% - 2rem));
-  margin: 2rem auto;
-  text-align: center;
-  display: grid;
-  justify-items: center;
-  gap: 0.6rem;
-}
-.poster h1::after { margin: 0.35rem auto 0; }
-.poster-logo { width: 240px; height: auto; background: var(--navy); border-radius: 18px; padding: 0.8rem 1.2rem; }
-.poster-qr { width: 320px; height: 320px; border: 4px solid var(--navy); border-radius: 18px; padding: 10px; background: #fff; image-rendering: pixelated; }
-.poster-steps { margin: 0; max-width: 30rem; line-height: 1.5; }
 
 @media (max-width: 420px) {
   h1 { font-size: 1.9rem; }
   .locker-big { font-size: 2.6rem; }
 }
 
-@media print {
-  .no-print { display: none !important; }
-  .poster { margin: 0 auto; }
-  .poster-logo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}

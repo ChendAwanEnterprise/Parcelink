@@ -4,23 +4,79 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#032449">
-  <title>Station QR · Parcelink</title>
+  <title>Station poster · Parcelink</title>
   <link rel="icon" type="image/png" href="icons/favicon-64.png">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;1,700;1,800&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
+  <link rel="stylesheet" href="css/poster.css">
 </head>
-<body class="poster-page">
-  <main class="poster">
-    <img class="poster-logo" src="brand/logo-full-light.webp" alt="Parcelink" width="900" height="539">
-    <p id="poster-station" class="eyebrow"></p>
-    <h1>Scan to deliver or collect</h1>
-    <img id="poster-qr" class="poster-qr" alt="Station QR code" width="320" height="320">
-    <p class="poster-steps"><strong>Driver:</strong> enter the tracking number, pick an empty locker, open it, leave the parcel.</p>
-    <p class="poster-steps"><strong>Owner:</strong> enter your tracking number, open your locker, take your parcel.</p>
-    <p id="poster-url" class="hint"></p>
-    <p id="banner" class="banner bad hidden"></p>
-    <button id="print" class="no-print" type="button">Print</button>
-  </main>
+<body>
+  <div class="toolbar">
+    <span>A4 poster. In the print dialog, turn on <strong>Background graphics</strong> and set margins to <strong>None</strong>.</span>
+    <button id="print" type="button">Print poster</button>
+  </div>
+  <p id="banner" class="notice" hidden></p>
+
+  <div class="stage" id="stage">
+    <article class="sheet" id="sheet" aria-label="Parcelink station poster">
+      <header class="head">
+        <div class="swoosh s1"></div>
+        <div class="swoosh s2"></div>
+        <img class="logo" src="brand/logo-full-light.webp" alt="Parcelink" width="900" height="539">
+        <p class="tagline">Smart parcel lockers</p>
+      </header>
+
+      <section class="hero">
+        <p class="badge"><span>Station</span> <strong id="station-id">PL01</strong></p>
+        <h1>Scan.<span> Drop.</span> Collect.</h1>
+        <p class="sub" id="station-line">Parcelink Station · 6 lockers</p>
+      </section>
+
+      <section class="qr-zone">
+        <div class="qr-card">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <div class="qr" id="qr"></div>
+          <img class="qr-logo" src="brand/logo-icon.webp" alt="" width="330" height="160">
+        </div>
+        <p class="scan-tab">Scan with your phone camera</p>
+      </section>
+
+      <section class="roles">
+        <div class="role">
+          <div class="role-head">
+            <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span>
+            <h2>Delivery driver</h2>
+          </div>
+          <ol>
+            <li><span>Scan the code</span></li>
+            <li><span>Enter the tracking number</span></li>
+            <li><span>Pick an empty locker, tap <b>Open Locker</b></span></li>
+            <li><span>Leave the parcel, close the door, tap <b>Item Delivered</b></span></li>
+          </ol>
+        </div>
+        <div class="role">
+          <div class="role-head">
+            <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>
+            <h2>Parcel owner</h2>
+          </div>
+          <ol>
+            <li><span>Scan the code</span></li>
+            <li><span>Enter your tracking number</span></li>
+            <li><span>Tap <b>Open Locker</b></span></li>
+            <li><span>Take your parcel, close the door, tap <b>Confirm Collection</b></span></li>
+          </ol>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <div class="tape"></div>
+        <p>No app to install · No sign-up · <span id="url"></span></p>
+      </footer>
+    </article>
+  </div>
+
   <script src="js/update.js"></script>
   <script src="config.js"></script>
   <script src="js/qrcode-generator.js"></script>
