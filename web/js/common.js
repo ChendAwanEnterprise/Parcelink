@@ -12,7 +12,27 @@ export function pageUrl(file, params) {
   return url.href;
 }
 
-export function withTimeout(promise, ms = 8000) {
+// The station named by the QR code, or null if the link is not a station.
+export function currentStation() {
+  const id = (new URLSearchParams(location.search).get('station') || '').trim().toUpperCase();
+  const station = config.stations[id];
+  return station ? { id, ...station } : null;
+}
+
+export function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+// Tracking numbers are stored upper case without spaces or dashes.
+export function normaliseTracking(value) {
+  return String(value || '').toUpperCase().replace(/[\s-]+/g, '');
+}
+
+export function validTracking(key) {
+  return /^[A-Z0-9]{6,30}$/.test(key);
+}
+
+export function withTimeout(promise, ms = 10000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error('Could not reach Parcelink. Check the connection and try again.'));
@@ -28,36 +48,18 @@ export function withTimeout(promise, ms = 8000) {
 }
 
 export function explain(err) {
-  const code = err && err.code;
+  const code = (err && err.code) || '';
   const message = (err && err.message) || '';
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+    return 'Parcelink cannot start a session. In the Firebase console, turn on Anonymous sign-in.';
+  }
   if (code === 'unavailable' || /client is offline/i.test(message)) {
-    return 'Firestore is not turned on. In the Firebase console, open Firestore Database, create the database, then reload this page.';
+    return 'Could not reach Parcelink. Check the connection and try again.';
   }
   if (code === 'permission-denied') {
-    return 'Firestore blocked this. Create the database if it is missing, then deploy the Parcelink rules.';
-  }
-  if (/can't find variable:\s*notification/i.test(message) || /notification is not defined/i.test(message)) {
-    return iosInstallMessage();
+    return 'That step is no longer possible. The locker may have changed. Reload and try again.';
   }
   return message || 'Something went wrong.';
-}
-
-export function iosDevice() {
-  const agent = navigator.userAgent || '';
-  return /iPad|iPhone|iPod/i.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
-export function installedApp() {
-  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-}
-
-export function iosInstallMessage() {
-  const chrome = /CriOS/i.test(navigator.userAgent || '');
-  if (!installedApp()) {
-    const opener = chrome ? 'Chrome on iPhone cannot turn on alerts. Open this page in Safari, tap Share, then Add to Home Screen.' : 'Alerts on iPhone only work from the Home Screen. In Safari, tap Share, then Add to Home Screen.';
-    return `${opener} Open the Parcelink icon and tap Enable notifications.`;
-  }
-  return 'This iPhone still cannot show alerts. Update iOS, then open Parcelink from the Home Screen icon you added in Safari.';
 }
 
 export function showBanner(node, message, kind) {
@@ -70,5 +72,10 @@ export function showBanner(node, message, kind) {
 export async function registerWorker() {
   if (!('serviceWorker' in navigator)) return null;
   const root = siteRoot();
-  return navigator.serviceWorker.register(new URL('firebase-messaging-sw.js', root), { scope: root.pathname });
+  return navigator.serviceWorker.register(new URL('sw.js', root), { scope: root.pathname });
+}
+
+export function formatTime(stamp) {
+  if (!stamp || typeof stamp.toDate !== 'function') return '';
+  return stamp.toDate().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }

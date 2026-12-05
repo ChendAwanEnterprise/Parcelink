@@ -1,158 +1,334 @@
 rules_version = '2';
+
+// Parcelink: one station, six lockers, two roles (driver and owner), no accounts.
+// Each phone signs in anonymously; request.auth.uid is its session.
+// Every step is one batch: board + hidden locker + shipment + audit entry.
+// Each document checks the others with getAfter, so a partial or out-of-order
+// write is refused as a whole. The old employees, lockers, parcels and devices
+// collections have no rule, so the app can no longer read or write them.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null && request.auth.uid == 'IxtJ9rORDEfHSRFsiZKVeLQnxhZ2';
+
+    function stationOk(st) {
+      return st == 'PL01';
     }
 
-    function lockerDoc(lockerNo) {
-      return get(/databases/$(database)/documents/lockers/$(string(lockerNo))).data;
+    function lockerIds() {
+      return ['1', '2', '3', '4', '5', '6'];
     }
 
-    function sameExcept(fields) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    function signedIn() {
+      return request.auth != null;
     }
 
-    function isStaffRecord(empId) {
-      let data = request.resource.data;
-      return empId.matches('^EMP[0-9]{3}$')
-        && data.keys().hasOnly(['empId', 'name', 'department'])
-        && data.empId == empId
-        && data.name is string
-        && data.name.size() > 0
-        && data.name.size() < 80
-        && data.department is string
-        && data.department.size() > 0
-        && data.department.size() < 80;
+    function boardPath(st) {
+      return /databases/$(database)/documents/stations/$(st);
     }
 
-    match /employees/{empId} {
-      allow read: if true;
-      allow create: if isStaffRecord(empId);
-      allow update: if isAdmin() && isStaffRecord(empId);
-      allow delete: if isAdmin();
+    function lockerPath(st, n) {
+      return /databases/$(database)/documents/stations/$(st)/lockers/$(n);
     }
 
-    match /lockers/{lockerId} {
-      allow read: if true;
-      allow create: if isAdmin()
-        && lockerId.matches('^([1-9]|[1-9][0-9])$')
-        && request.resource.data.lockerNo == int(lockerId)
-        && request.resource.data.status == 'empty'
-        && request.resource.data.ownerEmpId == null
-        && request.resource.data.activeParcelId == null;
-      allow update: if isAdminOwnerChange() || isDriverUnlock() || isDriverOccupied() || isOwnerEmpty();
-      allow delete: if isAdmin();
+    function shipPath(key) {
+      return /databases/$(database)/documents/shipments/$(key);
     }
 
-    function isAdminOwnerChange() {
-      return isAdmin()
-        && resource.data.status == 'empty'
-        && request.resource.data.status == 'empty'
-        && request.resource.data.activeParcelId == null
-        && sameExcept(['ownerEmpId'])
+    function auditPath(id) {
+      return /databases/$(database)/documents/audit/$(id);
+    }
+
+    // An audit entry with this ID is written in the same batch.
+    function audited(id) {
+      return id is string
+        && existsAfter(auditPath(id))
+        && getAfter(auditPath(id)).data.at == request.time;
+    }
+
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- Station board (public) ----------
+
+    match /stations/{st} {
+      allow read: if stationOk(st);
+      allow create: if signedIn() && stationOk(st) && boardCreate(st);
+      allow update: if signedIn() && stationOk(st) && boardUpdate(st);
+      allow delete: if false;
+
+      // ---------- Hidden locker state ----------
+
+      match /lockers/{n} {
+        allow read: if false;
+        allow create: if signedIn() && stationOk(st) && lockerCreate(st, n);
+        allow update: if signedIn() && stationOk(st) && lockerUpdate(st, n);
+        allow delete: if false;
+      }
+    }
+
+    function boardCreate(st) {
+      let a = request.resource.data;
+      return a.keys().hasOnly(['stationId', 'lockers', 'lastLocker', 'updatedAt'])
+        && a.stationId == st
+        && a.lastLocker == null
+        && a.updatedAt == request.time
+        && a.lockers == {'1': 'EMPTY', '2': 'EMPTY', '3': 'EMPTY', '4': 'EMPTY', '5': 'EMPTY', '6': 'EMPTY'};
+    }
+
+    function boardUpdate(st) {
+      let a = request.resource.data;
+      let k = a.lastLocker;
+      return a.keys().hasOnly(['stationId', 'lockers', 'lastLocker', 'updatedAt'])
+        && a.stationId == resource.data.stationId
+        && a.updatedAt == request.time
+        && k in lockerIds()
+        && a.lockers.keys().hasOnly(lockerIds())
+        && a.lockers.size() == 6
+        && a.lockers.diff(resource.data.lockers).affectedKeys().hasOnly([k])
+        && getAfter(lockerPath(st, k)).data.updatedAt == request.time
+        && getAfter(lockerPath(st, k)).data.status == a.lockers[k];
+    }
+
+    function lockerCreate(st, n) {
+      let a = request.resource.data;
+      return n in lockerIds()
+        && a.keys().hasOnly(['lockerNo', 'status', 'op', 'parcelKey', 'holderUid', 'updatedAt', 'auditId'])
+        && a.lockerNo == int(n)
+        && a.status == 'EMPTY'
+        && a.op == null
+        && a.parcelKey == null
+        && a.holderUid == null
+        && a.auditId == null
+        && a.updatedAt == request.time
+        && getAfter(boardPath(st)).data.lockers[n] == 'EMPTY';
+    }
+
+    // The board must show this locker's new status, written in this batch.
+    function boardMirrors(st, n) {
+      return getAfter(boardPath(st)).data.updatedAt == request.time
+        && getAfter(boardPath(st)).data.lastLocker == n
+        && getAfter(boardPath(st)).data.lockers[n] == request.resource.data.status;
+    }
+
+    function lockerUpdate(st, n) {
+      let a = request.resource.data;
+      return a.keys().hasOnly(['lockerNo', 'status', 'op', 'parcelKey', 'holderUid', 'updatedAt', 'auditId'])
+        && a.lockerNo == resource.data.lockerNo
+        && a.updatedAt == request.time
+        && audited(a.auditId)
+        && boardMirrors(st, n)
         && (
-          request.resource.data.ownerEmpId == null
-          || (
-            request.resource.data.ownerEmpId is string
-            && exists(/databases/$(database)/documents/employees/$(request.resource.data.ownerEmpId))
-          )
+          reserve(st, n)
+          || driverOpen()
+          || delivered()
+          || driverCancel()
+          || reservationExpired()
+          || ownerOpen()
+          || collected()
         );
     }
 
-    function isDriverUnlock() {
-      return resource.data.status == 'empty'
-        && resource.data.ownerEmpId is string
-        && request.resource.data.status == 'unlocked'
-        && request.resource.data.ownerEmpId == resource.data.ownerEmpId
-        && request.resource.data.activeParcelId is string
-        && sameExcept(['status', 'activeParcelId']);
+    function cleared() {
+      let a = request.resource.data;
+      return a.status == 'EMPTY' && a.op == null && a.parcelKey == null && a.holderUid == null;
     }
 
-    function isDriverOccupied() {
-      return resource.data.status == 'unlocked'
-        && request.resource.data.status == 'occupied'
-        && request.resource.data.ownerEmpId == resource.data.ownerEmpId
-        && request.resource.data.activeParcelId == resource.data.activeParcelId
-        && sameExcept(['status']);
+    function shipAfter(key) {
+      return getAfter(shipPath(key)).data;
     }
 
-    function isOwnerEmpty() {
-      return resource.data.status == 'occupied'
-        && request.resource.data.status == 'empty'
-        && request.resource.data.activeParcelId == null
-        && request.resource.data.ownerEmpId == resource.data.ownerEmpId
-        && sameExcept(['status', 'activeParcelId']);
+    // Driver picks an EMPTY locker for a new shipment.
+    function reserve(st, n) {
+      let b = resource.data;
+      let a = request.resource.data;
+      return b.status == 'EMPTY'
+        && a.status == 'RESERVED'
+        && a.op == 'DELIVERY'
+        && a.parcelKey is string
+        && a.holderUid == request.auth.uid
+        && shipAfter(a.parcelKey).status == 'RESERVED'
+        && shipAfter(a.parcelKey).stationId == st
+        && shipAfter(a.parcelKey).lockerNo == int(n)
+        && shipAfter(a.parcelKey).driverUid == request.auth.uid
+        && shipAfter(a.parcelKey).updatedAt == request.time;
     }
 
-    match /parcels/{parcelId} {
-      allow read: if true;
-      allow create: if isParcelCreate(parcelId);
-      allow update: if isDoorClosed() || isCollected();
-      allow delete: if isAdmin();
+    // The same driver opens the locker they reserved.
+    function driverOpen() {
+      let b = resource.data;
+      let a = request.resource.data;
+      return b.status == 'RESERVED'
+        && b.holderUid == request.auth.uid
+        && a.status == 'OPEN'
+        && a.op == 'DELIVERY'
+        && a.parcelKey == b.parcelKey
+        && a.holderUid == b.holderUid
+        && shipAfter(b.parcelKey).status == 'DEPOSITING'
+        && shipAfter(b.parcelKey).updatedAt == request.time;
     }
 
-    function isParcelCreate(parcelId) {
-      let data = request.resource.data;
-      let locker = lockerDoc(data.lockerNo);
-      return data.keys().hasOnly([
-          'lockerNo', 'empId', 'ownerName', 'department', 'courierCompany',
-          'reference', 'photoUrl', 'status', 'createdAt', 'siteOrigin'
-        ])
-        && data.lockerNo is int
-        && data.lockerNo >= 1
-        && data.lockerNo <= 99
-        && data.empId is string
-        && data.ownerName is string
-        && data.ownerName.size() < 80
-        && data.department is string
-        && data.department.size() < 80
-        && data.courierCompany is string
-        && data.courierCompany.size() > 0
-        && data.courierCompany.size() <= 80
-        && data.reference is string
-        && data.reference.size() <= 80
-        && data.photoUrl is string
-        && data.photoUrl.size() < 800
-        && data.photoUrl.matches('^https://res\\.cloudinary\\.com/jv9rdrky/.+')
-        && data.status == 'unlocked'
-        && data.createdAt == request.time
-        && data.siteOrigin is string
-        && data.siteOrigin.size() < 200
-        && data.siteOrigin.matches('^https://.+/|^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/')
-        && locker.ownerEmpId == data.empId
-        && locker.status == 'empty'
-        && locker.activeParcelId == null
-        && exists(/databases/$(database)/documents/employees/$(data.empId))
-        && parcelId.size() < 40;
+    // The same driver confirms the parcel is in and the door is shut.
+    function delivered() {
+      let b = resource.data;
+      let a = request.resource.data;
+      return b.status == 'OPEN'
+        && b.op == 'DELIVERY'
+        && b.holderUid == request.auth.uid
+        && a.status == 'OCCUPIED'
+        && a.op == null
+        && a.holderUid == null
+        && a.parcelKey == b.parcelKey
+        && shipAfter(b.parcelKey).status == 'STORED'
+        && shipAfter(b.parcelKey).updatedAt == request.time;
     }
 
-    function isDoorClosed() {
-      return resource.data.status == 'unlocked'
-        && request.resource.data.status == 'stored'
-        && request.resource.data.storedAt == request.time
-        && sameExcept(['status', 'storedAt']);
+    // The same driver backs out before the parcel is stored.
+    function driverCancel() {
+      let b = resource.data;
+      return b.status in ['RESERVED', 'OPEN']
+        && b.op == 'DELIVERY'
+        && b.holderUid == request.auth.uid
+        && cleared()
+        && shipAfter(b.parcelKey).status == 'CANCELLED'
+        && shipAfter(b.parcelKey).updatedAt == request.time;
     }
 
-    function isCollected() {
-      return resource.data.status == 'stored'
-        && request.resource.data.status == 'collected'
-        && request.resource.data.collectedAt == request.time
-        && sameExcept(['status', 'collectedAt']);
+    // Anyone may free a reservation that was never opened within 10 minutes.
+    function reservationExpired() {
+      let b = resource.data;
+      return b.status == 'RESERVED'
+        && request.time > b.updatedAt + duration.value(10, 'm')
+        && cleared();
     }
 
-    match /devices/{deviceId} {
-      allow read: if isAdmin();
-      allow create, update: if request.resource.data.keys().hasOnly(['empId', 'token', 'updatedAt'])
-        && request.resource.data.empId is string
-        && request.resource.data.empId.size() <= 20
-        && request.resource.data.token is string
-        && request.resource.data.token.size() > 20
-        && request.resource.data.token.size() < 500
-        && request.resource.data.updatedAt == request.time
-        && exists(/databases/$(database)/documents/employees/$(request.resource.data.empId))
-        && deviceId.matches('^EMP[0-9]{3}_[0-9a-f]{24}$');
-      allow delete: if isAdmin();
+    // The owner opens the locker that holds their shipment. Writing that
+    // shipment in the same batch proves they know its tracking number.
+    function ownerOpen() {
+      let b = resource.data;
+      let a = request.resource.data;
+      return b.status == 'OCCUPIED'
+        && a.status == 'OPEN'
+        && a.op == 'COLLECTION'
+        && a.parcelKey == b.parcelKey
+        && a.holderUid == request.auth.uid
+        && shipAfter(b.parcelKey).status == 'COLLECTING'
+        && shipAfter(b.parcelKey).updatedAt == request.time;
+    }
+
+    // The owner confirms the parcel is out and the door is shut.
+    function collected() {
+      let b = resource.data;
+      return b.status == 'OPEN'
+        && b.op == 'COLLECTION'
+        && cleared()
+        && shipAfter(b.parcelKey).status == 'COLLECTED'
+        && shipAfter(b.parcelKey).updatedAt == request.time;
+    }
+
+    // ---------- Shipments ----------
+
+    match /shipments/{key} {
+      // Get by exact tracking number only. Listing is refused.
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && shipReserve(key);
+      allow update: if signedIn() && shipUpdate(key);
+      allow delete: if false;
+    }
+
+    function shipFields() {
+      return ['trackingNo', 'stationId', 'lockerNo', 'status', 'driverUid', 'collectorUid',
+        'reservedAt', 'deliveredAt', 'collectedAt', 'updatedAt', 'auditId'];
+    }
+
+    function lockerAfterFor(a) {
+      return getAfter(lockerPath(a.stationId, string(a.lockerNo))).data;
+    }
+
+    function shipReserve(key) {
+      let a = request.resource.data;
+      return key.matches('^[A-Z0-9]{6,30}$')
+        && a.keys().hasOnly(shipFields())
+        && a.trackingNo == key
+        && stationOk(a.stationId)
+        && a.lockerNo is int
+        && string(a.lockerNo) in lockerIds()
+        && a.status == 'RESERVED'
+        && a.driverUid == request.auth.uid
+        && a.collectorUid == null
+        && a.reservedAt == request.time
+        && a.deliveredAt == null
+        && a.collectedAt == null
+        && a.updatedAt == request.time
+        && audited(a.auditId)
+        && lockerAfterFor(a).status == 'RESERVED'
+        && lockerAfterFor(a).parcelKey == key;
+    }
+
+    function shipUpdate(key) {
+      let b = resource.data;
+      let a = request.resource.data;
+      return a.keys().hasOnly(shipFields())
+        && a.updatedAt == request.time
+        && audited(a.auditId)
+        && (
+          // Reuse a tracking number whose earlier attempt was cancelled or expired.
+          (b.status in ['RESERVED', 'CANCELLED']
+            && get(lockerPath(b.stationId, string(b.lockerNo))).data.parcelKey != key
+            && shipReserve(key))
+          || (b.status == 'RESERVED'
+            && b.driverUid == request.auth.uid
+            && a.status == 'DEPOSITING'
+            && changedOnly(['status', 'updatedAt', 'auditId'])
+            && lockerAfterFor(b).status == 'OPEN')
+          || (b.status == 'DEPOSITING'
+            && b.driverUid == request.auth.uid
+            && a.status == 'STORED'
+            && a.deliveredAt == request.time
+            && changedOnly(['status', 'deliveredAt', 'updatedAt', 'auditId'])
+            && lockerAfterFor(b).status == 'OCCUPIED'
+            && lockerAfterFor(b).parcelKey == key)
+          || (b.status in ['RESERVED', 'DEPOSITING']
+            && b.driverUid == request.auth.uid
+            && a.status == 'CANCELLED'
+            && changedOnly(['status', 'updatedAt', 'auditId'])
+            && get(lockerPath(b.stationId, string(b.lockerNo))).data.parcelKey == key
+            && lockerAfterFor(b).status == 'EMPTY')
+          || (b.status == 'STORED'
+            && a.status == 'COLLECTING'
+            && a.collectorUid == request.auth.uid
+            && changedOnly(['status', 'collectorUid', 'updatedAt', 'auditId'])
+            && lockerAfterFor(b).status == 'OPEN'
+            && lockerAfterFor(b).op == 'COLLECTION')
+          || (b.status == 'COLLECTING'
+            && a.status == 'COLLECTED'
+            && a.collectedAt == request.time
+            && changedOnly(['status', 'collectedAt', 'updatedAt', 'auditId'])
+            && get(lockerPath(b.stationId, string(b.lockerNo))).data.parcelKey == key
+            && lockerAfterFor(b).status == 'EMPTY')
+        );
+    }
+
+    // ---------- Audit log (write-only) ----------
+
+    match /audit/{id} {
+      allow read: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'stationId', 'lockerNo', 'trackingNo', 'uid', 'ok', 'detail', 'at'])
+        && request.resource.data.type in [
+          'DELIVERY_RESERVED', 'DELIVERY_OPENED', 'DELIVERED', 'DELIVERY_CANCELLED',
+          'RESERVATION_EXPIRED', 'COLLECTION_OPENED', 'COLLECTED', 'STATION_CREATED', 'FAILED'
+        ]
+        && stationOk(request.resource.data.stationId)
+        && (request.resource.data.lockerNo == null || request.resource.data.lockerNo is int)
+        && (request.resource.data.trackingNo == null
+          || (request.resource.data.trackingNo is string && request.resource.data.trackingNo.size() <= 40))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ok is bool
+        && request.resource.data.detail is string
+        && request.resource.data.detail.size() <= 200
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
     }
   }
 }

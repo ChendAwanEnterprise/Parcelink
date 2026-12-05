@@ -1,10 +1,12 @@
-const CACHE = 'parcelink-v12';
+const CACHE = 'parcelink-v13';
 const PRECACHE = [
   './index.html',
+  './deliver.html',
+  './collect.html',
   './css/style.css',
   './config.js',
   './js/common.js',
-  './js/home.js',
+  './js/station.js',
   './icons/icon-192.png',
   './icons/favicon-64.png',
   './brand/logo-horizontal-light.webp',
@@ -34,18 +36,13 @@ function fromNetwork(request) {
   });
 }
 
+// Network first for everything, so a locker step never runs on stale code.
+// The cache is only a fallback when the phone is offline.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  const staticFile = /\.(?:css|js|png|webp|webmanifest)$/.test(url.pathname);
-  if (staticFile) {
-    event.respondWith(caches.match(event.request).then((cached) => {
-      const network = fromNetwork(event.request).catch(() => cached);
-      return cached || network;
-    }));
-    return;
-  }
   event.respondWith(
-    fromNetwork(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    fromNetwork(event.request).catch(() => caches.match(event.request, { ignoreSearch: true })
+      .then((cached) => cached || caches.match('./index.html')))
   );
 });

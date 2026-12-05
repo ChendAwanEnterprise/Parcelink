@@ -1,8 +1,8 @@
 {
   "name": "Parcelink",
   "short_name": "Parcelink",
-  "description": "Scan a locker, leave a parcel, and tell the owner.",
-  "start_url": "./index.html",
+  "description": "Scan the station, deliver or collect a parcel.",
+  "start_url": "./index.html?station=PL01",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",

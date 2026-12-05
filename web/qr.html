@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#032449">
+  <title>Station QR · Parcelink</title>
+  <link rel="icon" type="image/png" href="icons/favicon-64.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;1,700;1,800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="poster-page">
+  <main class="poster">
+    <img class="poster-logo" src="brand/logo-full-light.webp" alt="Parcelink" width="900" height="539">
+    <p id="poster-station" class="eyebrow"></p>
+    <h1>Scan to deliver or collect</h1>
+    <img id="poster-qr" class="poster-qr" alt="Station QR code" width="320" height="320">
+    <p class="poster-steps"><strong>Driver:</strong> enter the tracking number, pick an empty locker, open it, leave the parcel.</p>
+    <p class="poster-steps"><strong>Owner:</strong> enter your tracking number, open your locker, take your parcel.</p>
+    <p id="poster-url" class="hint"></p>
+    <p id="banner" class="banner bad hidden"></p>
+    <button id="print" class="no-print" type="button">Print</button>
+  </main>
+  <script src="config.js"></script>
+  <script src="js/qrcode-generator.js"></script>
+  <script type="module" src="js/qr.js"></script>
+</body>
+</html>

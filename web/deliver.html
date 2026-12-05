@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#032449">
+  <title>Deliver · Parcelink</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" href="icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Parcelink">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://firestore.googleapis.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;1,700;1,800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html" data-station-link aria-label="Parcelink home"><img src="brand/logo-horizontal-light.webp" alt="Parcelink" width="230" height="34"></a>
+    <span class="station-chip hidden" data-station-chip></span>
+  </header>
+  <main class="narrow stack">
+    <div>
+      <p class="eyebrow">Delivery driver</p>
+      <h1>Deliver a parcel</h1>
+    </div>
+    <ol class="steps" id="steps" aria-label="Progress">
+      <li data-step="track">Tracking</li>
+      <li data-step="pick">Locker</li>
+      <li data-step="open">Open</li>
+      <li data-step="done">Delivered</li>
+    </ol>
+    <p id="banner" class="banner hidden" role="status"></p>
+
+    <form id="track" class="card hidden" novalidate>
+      <div class="field">
+        <label for="tracking">Tracking number</label>
+        <input id="tracking" name="tracking" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="JT1234567890" required>
+        <p class="hint">Letters and numbers, 6 to 30 characters.</p>
+      </div>
+      <button class="full big" type="submit">Continue</button>
+    </form>
+
+    <section id="pick" class="card hidden">
+      <h2>Choose an empty locker</h2>
+      <p class="hint">Parcel <strong data-tracking></strong>. Only empty lockers can be chosen.</p>
+      <div id="grid" class="locker-pick" role="list"></div>
+      <button id="change" class="secondary full" type="button">Change tracking number</button>
+    </section>
+
+    <section id="reserved" class="card hidden">
+      <p class="eyebrow">Reserved for you</p>
+      <p class="locker-big" data-locker></p>
+      <p class="hint">Parcel <strong data-tracking></strong>. This locker is held for <span data-minutes></span> minutes.</p>
+      <button id="open" class="full big" type="button">Open Locker</button>
+      <button id="release" class="secondary full" type="button">Choose another locker</button>
+    </section>
+
+    <section id="opened" class="unlock hidden">
+      <p class="eyebrow">Locker unlocked</p>
+      <p class="locker-big" data-locker></p>
+      <p>Put the parcel inside, then close the door.</p>
+      <label class="check"><input id="closed" type="checkbox"> The door is closed</label>
+      <button id="delivered" type="button" disabled>Item Delivered</button>
+      <button id="abort" class="ghost" type="button">I did not leave the parcel</button>
+    </section>
+
+    <section id="done" class="card success hidden">
+      <p class="eyebrow">Delivery complete</p>
+      <h2>Parcel delivered</h2>
+      <dl class="facts">
+        <dt>Locker</dt><dd data-locker></dd>
+        <dt>Tracking</dt><dd data-tracking></dd>
+        <dt>Delivered</dt><dd id="done-time"></dd>
+      </dl>
+      <button id="again" class="full big" type="button">Deliver another parcel</button>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script type="module" src="js/deliver.js"></script>
+</body>
+</html>

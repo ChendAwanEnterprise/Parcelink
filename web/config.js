@@ -1,11 +1,10 @@
-// Public client settings. The Cloudinary API secret and the admin password
-// do not belong here.
+// Public client settings. The station list must match stationOk() in firestore.rules.
 self.ParcelinkConfig = {
   base: './',
-  adminUid: 'IxtJ9rORDEfHSRFsiZKVeLQnxhZ2',
-  vapidKey: 'BO-2PXQ6R4pOOdoymXIYbsunBwQqvGyoWISaJJ15eetdb8zvcIN3azaik_0iJcukYT9gL1wC6_tguj54_LPF7xk',
-  cloudName: 'jv9rdrky',
-  uploadPreset: 'parcelink',
+  stations: {
+    PL01: { name: 'Parcelink Station', lockers: 6 },
+  },
+  reserveMinutes: 10,
   firebaseConfig: {
     apiKey: 'AIzaSyBc2sKyFbCTo_0PWtrPfbS1jVqJGndupHQ',
     authDomain: 'smartparcel-304b1.firebaseapp.com',
