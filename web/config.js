@@ -2,7 +2,7 @@
 self.ParcelinkConfig = {
   base: './',
   stations: {
-    PL01: { name: 'Parcelink Station', lockers: 6 },
+    PL01: { name: 'Parcelink Station', lockers: 4 },
   },
   reserveMinutes: 10,
   firebaseConfig: {

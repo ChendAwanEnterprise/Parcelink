@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Parcelink: one station, six lockers, two roles (driver and owner), no accounts.
+// Parcelink: one station, four lockers, two roles (driver and owner), no accounts.
 // Each phone signs in anonymously; request.auth.uid is its session.
 // Every step is one batch: board + hidden locker + shipment + audit entry.
 // Each document checks the others with getAfter, so a partial or out-of-order
@@ -14,7 +14,7 @@ service cloud.firestore {
     }
 
     function lockerIds() {
-      return ['1', '2', '3', '4', '5', '6'];
+      return ['1', '2', '3', '4'];
     }
 
     function signedIn() {
@@ -72,7 +72,7 @@ service cloud.firestore {
         && a.stationId == st
         && a.lastLocker == null
         && a.updatedAt == request.time
-        && a.lockers == {'1': 'EMPTY', '2': 'EMPTY', '3': 'EMPTY', '4': 'EMPTY', '5': 'EMPTY', '6': 'EMPTY'};
+        && a.lockers == {'1': 'EMPTY', '2': 'EMPTY', '3': 'EMPTY', '4': 'EMPTY'};
     }
 
     function boardUpdate(st) {
@@ -82,8 +82,9 @@ service cloud.firestore {
         && a.stationId == resource.data.stationId
         && a.updatedAt == request.time
         && k in lockerIds()
-        && a.lockers.keys().hasOnly(lockerIds())
-        && a.lockers.size() == 6
+        // A board made when the station had six lockers keeps keys 5 and 6; they are never used.
+        && a.lockers.keys().hasAll(lockerIds())
+        && a.lockers.keys().hasOnly(['1', '2', '3', '4', '5', '6'])
         && a.lockers.diff(resource.data.lockers).affectedKeys().hasOnly([k])
         && getAfter(lockerPath(st, k)).data.updatedAt == request.time
         && getAfter(lockerPath(st, k)).data.status == a.lockers[k];
